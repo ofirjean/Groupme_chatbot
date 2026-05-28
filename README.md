@@ -64,19 +64,22 @@ Created automatically at runtime (and gitignored):
 
 ---
 
-## 2. Install Ollama
+## 2. Ollama (handled automatically by the launchers)
 
-Download from <https://ollama.com/download> and pull a model:
+The `start.sh` and `start.ps1` scripts **install Ollama for you** if it is
+not already present, then pull the `llama3` model automatically.
 
-```bash
-ollama pull llama3      # default
-# or
-ollama pull mistral
-```
+You do not need to install Ollama manually. Just run the launcher and it
+handles everything:
 
-Make sure `ollama serve` is running (it auto-starts on Mac, runs as a tray
-icon on Windows). Verify by visiting <http://localhost:11434> — you should
-see `Ollama is running`.
+| Launcher | Ollama install method |
+|---|---|
+| `start.sh` (Mac/Linux) | Official install script: `curl -fsSL https://ollama.com/install.sh \| sh` |
+| `start.ps1` (Windows) | `winget install Ollama.Ollama`, or downloads `OllamaSetup.exe` as fallback |
+
+If you ever want to add a different model, open the Settings tab and enter
+its name (e.g. `mistral`). The app will pull it automatically on the next
+`pace_send` run.
 
 ---
 
@@ -92,9 +95,10 @@ cd Groupme_chatbot
 1. Create a `.venv` virtual environment (skipped on subsequent runs)
 2. Install all pip dependencies
 3. Copy `.env.example` → `.env` if `.env` doesn't exist yet
-4. Check Ollama is installed and start `ollama serve` if it isn't running
-5. Pull **llama3** automatically (one-time, may take a few minutes)
-6. Launch the app
+4. **Install Ollama** via `winget` if not present (or download the installer as fallback)
+5. Start `ollama serve` if it isn't running
+6. Pull **llama3** automatically (one-time, may take a few minutes)
+7. Launch the app
 
 After that, just run `.\start.ps1` every time.
 
@@ -124,9 +128,10 @@ chmod +x start.sh && ./start.sh
 1. Create a `.venv` virtual environment (skipped on subsequent runs)
 2. Install all pip dependencies
 3. Copy `.env.example` → `.env` if `.env` doesn't exist yet
-4. Check Ollama is installed and start `ollama serve` if it isn't running
-5. Pull **llama3** automatically (one-time, may take a few minutes)
-6. Launch the app
+4. **Install Ollama** via the official install script if not present
+5. Start `ollama serve` if it isn't running
+6. Pull **llama3** automatically (one-time, may take a few minutes)
+7. Launch the app
 
 After that, just run `./start.sh` every time.
 

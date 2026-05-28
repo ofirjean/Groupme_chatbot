@@ -48,31 +48,42 @@ if [ ! -f ".env" ]; then
   echo ""
 fi
 
-# ── 5. Ollama ──────────────────────────────────────────────────────────────
+# ── 5. Ollama — install if missing ─────────────────────────────────────────
 if ! command -v ollama &>/dev/null; then
-  echo ""
-  echo "⚠️   Ollama is not installed."
-  echo "    Download it from https://ollama.com/download, then re-run this script."
-  echo "    The app will launch anyway — you can configure Ollama later in Settings."
-  echo ""
+  echo "🔽  Ollama not found — installing now via the official script…"
+  curl -fsSL https://ollama.com/install.sh | sh
+  # Reload PATH so ollama is found in this session
+  export PATH="$PATH:/usr/local/bin"
+  if ! command -v ollama &>/dev/null; then
+    echo ""
+    echo "⚠️   Ollama install succeeded but 'ollama' is not in PATH yet."
+    echo "    Please open a new terminal and re-run ./start.sh"
+    echo "    Or install manually: https://ollama.com/download"
+    echo ""
+    # Launch app anyway — user can configure Ollama URL in Settings later
+    echo "🎉  Launching Event Promoter (Ollama can be connected later)…"
+    python3 main.py
+    exit 0
+  fi
+  echo "✅  Ollama installed: $(ollama --version 2>&1 | head -1)"
 else
   echo "✅  Ollama found: $(ollama --version 2>&1 | head -1)"
+fi
 
-  # Start ollama serve in background if nothing is listening on 11434
-  if ! curl -s --max-time 2 http://localhost:11434 &>/dev/null; then
-    echo "🚀  Starting ollama serve in background…"
-    nohup ollama serve > /tmp/ollama.log 2>&1 &
-    sleep 3
-  fi
+# Start ollama serve in background if nothing is listening on 11434
+if ! curl -s --max-time 2 http://localhost:11434 &>/dev/null; then
+  echo "🚀  Starting ollama serve in background…"
+  nohup ollama serve > /tmp/ollama.log 2>&1 &
+  sleep 3
+fi
 
-  # Pull the default model if not already present
-  if ollama list 2>/dev/null | grep -q "^${MODEL}"; then
-    echo "✅  Model '${MODEL}' already downloaded"
-  else
-    echo "🧠  Pulling model '${MODEL}' (this only happens once — may take a few minutes)…"
-    ollama pull "$MODEL"
-    echo "✅  Model '${MODEL}' ready"
-  fi
+# Pull the default model if not already present
+if ollama list 2>/dev/null | grep -q "^${MODEL}"; then
+  echo "✅  Model '${MODEL}' already downloaded"
+else
+  echo "🧠  Pulling model '${MODEL}' (one-time download, may take a few minutes)…"
+  ollama pull "$MODEL"
+  echo "✅  Model '${MODEL}' ready"
 fi
 
 # ── 6. Launch ──────────────────────────────────────────────────────────────

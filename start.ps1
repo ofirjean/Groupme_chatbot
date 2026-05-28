@@ -50,37 +50,67 @@ if (-not (Test-Path ".env")) {
     Write-Host ""
 }
 
-# ── 5. Ollama ──────────────────────────────────────────────────────────────
+# ── 5. Ollama — install if missing ─────────────────────────────────────────
 $ollamaCmd = Get-Command ollama -ErrorAction SilentlyContinue
 if (-not $ollamaCmd) {
-    Write-Host ""
-    Write-Host "⚠️   Ollama is not installed (or not in PATH)." -ForegroundColor Yellow
-    Write-Host "    Download from https://ollama.com/download, then re-run." -ForegroundColor Yellow
-    Write-Host "    The app will launch — configure Ollama later in Settings." -ForegroundColor Yellow
-    Write-Host ""
+    Write-Host "🔽  Ollama not found — attempting install via winget…" -ForegroundColor Yellow
+
+    $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if ($winget) {
+        winget install --id Ollama.Ollama --silent --accept-source-agreements --accept-package-agreements
+        # Refresh PATH so ollama is available in this session
+        $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
+                    [System.Environment]::GetEnvironmentVariable("Path","User")
+        $ollamaCmd = Get-Command ollama -ErrorAction SilentlyContinue
+    }
+
+    if (-not $ollamaCmd) {
+        # Fallback: download the installer manually
+        Write-Host "🔽  winget unavailable — downloading Ollama installer…" -ForegroundColor Yellow
+        $installer = "$env:TEMP\OllamaSetup.exe"
+        Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" `
+            -OutFile $installer -UseBasicParsing
+        Write-Host "🚀  Running Ollama installer (follow the prompts)…" -ForegroundColor Yellow
+        Start-Process -FilePath $installer -Wait
+        # Refresh PATH again
+        $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
+                    [System.Environment]::GetEnvironmentVariable("Path","User")
+        $ollamaCmd = Get-Command ollama -ErrorAction SilentlyContinue
+    }
+
+    if (-not $ollamaCmd) {
+        Write-Host ""
+        Write-Host "⚠️   Ollama still not detected after install." -ForegroundColor Yellow
+        Write-Host "    Please restart this terminal and re-run .\start.ps1" -ForegroundColor Yellow
+        Write-Host "    Launching app anyway — configure Ollama in Settings tab." -ForegroundColor Yellow
+        Write-Host ""
+        python main.py
+        exit 0
+    }
+
+    Write-Host "✅  Ollama installed successfully." -ForegroundColor Green
 } else {
     $ollamaVersion = ollama --version 2>&1 | Select-Object -First 1
     Write-Host "✅  Ollama: $ollamaVersion" -ForegroundColor Green
+}
 
-    # Start ollama serve if not already running
-    $listening = netstat -an 2>$null | Select-String ":11434"
-    if (-not $listening) {
-        Write-Host "🚀  Starting ollama serve in background…" -ForegroundColor Yellow
-        Start-Process -FilePath "ollama" -ArgumentList "serve" `
-            -WindowStyle Hidden -RedirectStandardOutput "$env:TEMP\ollama.log" `
-            -RedirectStandardError "$env:TEMP\ollama_err.log"
-        Start-Sleep -Seconds 3
-    }
+# Start ollama serve if not already running
+$listening = netstat -an 2>$null | Select-String ":11434"
+if (-not $listening) {
+    Write-Host "🚀  Starting ollama serve in background…" -ForegroundColor Yellow
+    Start-Process -FilePath "ollama" -ArgumentList "serve" `
+        -WindowStyle Hidden
+    Start-Sleep -Seconds 3
+}
 
-    # Pull model if missing
-    $modelList = ollama list 2>&1
-    if ($modelList -match [regex]::Escape($MODEL)) {
-        Write-Host "✅  Model '$MODEL' already downloaded" -ForegroundColor Green
-    } else {
-        Write-Host "🧠  Pulling model '$MODEL' (one-time, may take a few minutes)…" -ForegroundColor Yellow
-        ollama pull $MODEL
-        Write-Host "✅  Model '$MODEL' ready" -ForegroundColor Green
-    }
+# Pull model if missing
+$modelList = ollama list 2>&1
+if ($modelList -match [regex]::Escape($MODEL)) {
+    Write-Host "✅  Model '$MODEL' already downloaded" -ForegroundColor Green
+} else {
+    Write-Host "🧠  Pulling model '$MODEL' (one-time download, may take a few minutes)…" -ForegroundColor Yellow
+    ollama pull $MODEL
+    Write-Host "✅  Model '$MODEL' ready" -ForegroundColor Green
 }
 
 # ── 6. Launch ──────────────────────────────────────────────────────────────
